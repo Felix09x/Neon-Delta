@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#080911">
+    <title>Neon Delta</title>
+    <meta name="description" content="A triangle block puzzle. Fill lines, build combos and unlock designs.">
+    <meta name="apple-mobile-web-app-title" content="Neon Delta">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-world="neon">
+    <!-- Farbverlauf für die Linien der Icons -->
+    <svg width="0" height="0" style="position: absolute;" aria-hidden="true"><defs><linearGradient id="icon-gradient" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop class="icon-stop-1"/><stop class="icon-stop-2" offset="1"/></linearGradient></defs></svg>
+
+    <div id="toast" class="toast info" role="status"></div>
+
+    <div id="ui-container">
+        <button id="action-btn-left" class="icon-btn" onclick="handleLeftBtn()" style="display: none;"></button>
+        <h1 class="world-title">NEON DELTA</h1>
+        <div class="score-container">
+            <div id="score-box-el" class="score-box"><span id="score-label">SCORE:</span> <span id="score">0</span></div>
+            <div class="score-box highscore-box"><span id="best-label">BEST:</span> <span id="highscore">0</span></div>
+            <div id="mode-badge">CLASSIC</div>
+        </div>
+        <button id="settings-btn" class="icon-btn" onclick="toggleSettings()" aria-label="Settings"><span data-icon="gear"></span></button>
+    </div>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="600" height="800"></canvas>
+
+        <div id="start-screen" class="overlay">
+            <canvas id="start-emblem"></canvas>
+            <h2 class="world-title">NEON DELTA</h2>
+            <p id="world-tagline"></p>
+            <div class="world-switch"></div>
+            <button class="menu-btn" onclick="startGame()">START GAME</button>
+        </div>
+
+        <div id="settings-screen" class="overlay scrollable" style="display: none; z-index: 25;">
+            <div id="settings-main-view" class="menu-view">
+                <h2>SETTINGS</h2>
+                <button class="menu-btn" onclick="resetGameFromMenu()">RESTART GAME</button>
+
+                <p class="section-label">Game Mode</p>
+                <div class="mode-grid">
+                    <button class="mode-btn active" id="btn-classic" onclick="setMode('classic')">CLASSIC</button>
+                    <button class="mode-btn" id="btn-career" onclick="setMode('career')">CAREER</button>
+                    <button class="mode-btn" id="btn-elo" onclick="setMode('elo')">RANKED</button>
+                    <button class="mode-btn" id="btn-training" onclick="setMode('training')">TRAINING</button>
+                    <button class="mode-btn wide" id="btn-time" onclick="setMode('time')"><span data-icon="clock"></span>TIME ATTACK</button>
+                </div>
+                <p id="settings-career-score-p" style="display: none;">Alltime Score: <span id="career-score">0</span></p>
+
+                <p class="section-label">Look</p>
+                <div class="row-group">
+                    <button class="row-btn" onclick="switchSettingsView('designs')"><span data-icon="designs"></span><span class="row-label">Designs</span><span id="current-design-name" class="row-value"></span><span data-icon="next"></span></button>
+                    <button class="row-btn" id="theme-btn" role="switch" onclick="toggleTheme()"><span data-icon="sun"></span><span class="row-label">White Mode</span><span class="switch"></span></button>
+                    <button class="row-btn" id="btn-wobbly" role="switch" onclick="toggleWobblyMode()"><span data-icon="wave"></span><span class="row-label">Wobbly Mode</span><span class="switch"></span></button>
+                </div>
+
+                <p class="section-label">Feedback</p>
+                <div class="row-group">
+                    <button class="row-btn" id="sound-btn" role="switch" onclick="toggleSound()"><span id="sound-icon"></span><span class="row-label">Sound</span><span class="switch"></span></button>
+                    <button class="row-btn" id="vibration-btn" role="switch" onclick="toggleVibration()"><span data-icon="vibration"></span><span class="row-label">Vibration</span><span class="switch"></span></button>
+                </div>
+
+                <p class="section-label">Player</p>
+                <div class="row-group">
+                    <button class="row-btn" onclick="switchSettingsView('profile')"><span data-icon="profile"></span><span class="row-label">Profile</span><span id="profile-row-name" class="row-value"></span><span data-icon="next"></span></button>
+                    <button class="row-btn" onclick="switchSettingsView('friends')"><span data-icon="friends"></span><span class="row-label">Friends</span><span id="friends-row-count" class="row-value"></span><span data-icon="next"></span></button>
+                    <button class="row-btn" onclick="switchSettingsView('backup')"><span data-icon="backup"></span><span class="row-label">Backup</span><span data-icon="next"></span></button>
+                    <button class="row-btn" id="install-btn" onclick="installApp()" style="display: none;"><span data-icon="install"></span><span class="row-label">Install App</span><span data-icon="next"></span></button>
+                </div>
+                <input type="text" id="code-input" class="code-input-field" placeholder="ENTER CODE..." aria-label="Secret code" oninput="handleCodeVerification(this.value)">
+                <p id="code-success-msg" style="display: none;"></p>
+
+                <button class="menu-btn secondary" onclick="toggleSettings()">CLOSE</button>
+            </div>
+
+            <div id="settings-designs-view" class="menu-view" style="display: none;">
+                <div class="view-header"><button class="icon-btn" onclick="switchSettingsView('main')" aria-label="Back to settings"><span data-icon="back"></span></button><h2>DESIGNS</h2></div>
+                <div class="world-switch"></div>
+                <div id="design-container"></div>
+            </div>
+
+            <div id="settings-profile-view" class="menu-view" style="display: none;">
+                <div class="view-header"><button class="icon-btn" onclick="switchSettingsView('main')" aria-label="Back to settings"><span data-icon="back"></span></button><h2>PROFILE</h2></div>
+                <div class="profile-card">
+                    <div id="profile-avatar"></div>
+                    <div>
+                        <input type="text" id="profile-name" class="code-input-field" maxlength="14" placeholder="YOUR NAME" aria-label="Your name" autocomplete="off" oninput="changeName(this.value)">
+                        <p>Use a nickname, not your real name.</p>
+                    </div>
+                </div>
+                <p class="section-label">Avatar</p>
+                <div id="avatar-choices"></div>
+                <button class="menu-btn" onclick="shareFriendCode()">SHARE FRIEND CODE</button>
+                <p class="section-label">Ranked</p>
+                <dl class="stat-list">
+                    <div><dt>Current Elo</dt><dd id="stats-current-elo">0</dd></div>
+                    <div><dt>Best Elo</dt><dd id="stats-best-elo">0</dd></div>
+                </dl>
+                <p class="section-label">Progression</p>
+                <dl class="stat-list">
+                    <div><dt>Alltime Career</dt><dd id="stats-career-score">0</dd></div>
+                    <div><dt>Triangles Placed</dt><dd id="stats-triangles-count">0</dd></div>
+                    <div><dt>Time Attack Best</dt><dd id="stats-time-best">0s</dd></div>
+                </dl>
+            </div>
+
+            <div id="settings-friends-view" class="menu-view" style="display: none;">
+                <div class="view-header"><button class="icon-btn" onclick="switchSettingsView('main')" aria-label="Back to settings"><span data-icon="back"></span></button><h2>FRIENDS</h2></div>
+                <div id="ranking-tabs" class="mode-grid"></div>
+                <div id="friends-list"></div>
+                <p id="friends-empty" class="empty-note">No friends yet. Send your code to someone and paste theirs below.</p>
+                <p class="section-label">Add a friend</p>
+                <div class="friend-add"><input type="text" id="friend-code-input" class="code-input-field" placeholder="Paste friend code" aria-label="Friend code" autocomplete="off"><button class="claim-btn" onclick="addFriend()">ADD</button></div>
+                <button class="menu-btn" onclick="shareFriendCode()">SHARE MY CODE</button>
+            </div>
+
+            <div id="settings-compare-view" class="menu-view" style="display: none;">
+                <div class="view-header"><button class="icon-btn" onclick="switchSettingsView('friends')" aria-label="Back to friends"><span data-icon="back"></span></button><h2>COMPARE</h2></div>
+                <div id="compare-head"></div>
+                <div id="compare-list"></div>
+                <p id="compare-date" class="empty-note"></p>
+                <button class="menu-btn secondary" id="remove-friend-btn" onclick="removeFriend(this)">REMOVE FRIEND</button>
+            </div>
+
+            <div id="settings-backup-view" class="menu-view" style="display: none;">
+                <div class="view-header"><button class="icon-btn" onclick="switchSettingsView('main')" aria-label="Back to settings"><span data-icon="back"></span></button><h2>BACKUP</h2></div>
+                <p class="backup-text">Turn your whole save into a code. Keep it safe, or paste it on another device to continue there.</p>
+                <button class="menu-btn" onclick="shareBackup()">GET BACKUP CODE</button>
+                <p class="section-label">Restore a backup</p>
+                <input type="text" id="backup-input" class="code-input-field" placeholder="Paste backup code" aria-label="Backup code" autocomplete="off" oninput="resetRestoreButton()">
+                <p id="backup-preview" class="backup-text" role="status" style="display: none;"></p>
+                <button class="menu-btn secondary" id="restore-btn" onclick="restoreBackup()">RESTORE</button>
+                <button class="menu-btn secondary" id="undo-restore-btn" onclick="undoRestore()" style="display: none;">UNDO LAST RESTORE</button>
+            </div>
+        </div>
+
+        <div id="shop-menu" class="overlay scrollable" style="display: none; z-index: 30;">
+            <div class="menu-view">
+                <h2>DELTA SHOP</h2>
+                <div class="shop-balance">
+                    <div><span data-icon="gem"></span><strong id="shop-chip-count">0</strong><span>Chips</span></div>
+                    <div><span data-icon="flame"></span><strong id="shop-streak-count">0 DAYS</strong><span>Streak</span></div>
+                </div>
+
+                <p class="section-label">Quests</p>
+                <div id="quests-container"></div>
+
+                <p class="section-label">Items</p>
+                <div class="shop-item"><span data-icon="shuffle"></span><div><strong>Shuffle Hand</strong><span>Reroll your 3 pieces</span></div><button class="price-btn" onclick="buyItem('shuffle', 150)">150 <span data-icon="gem"></span></button></div>
+                <div class="shop-item"><span data-icon="strike"></span><div><strong>Precision Strike</strong><span>Tap and remove 1 block</span></div><button class="price-btn" onclick="buyItem('strike', 400)">400 <span data-icon="gem"></span></button></div>
+                <div class="shop-item"><span data-icon="booster"></span><div><strong>Score Booster</strong><span>1.5x points this game</span></div><button class="price-btn" onclick="buyItem('booster', 600)">600 <span data-icon="gem"></span></button></div>
+
+                <p class="section-label">Designs</p>
+                <div id="shop-designs-list"></div>
+
+                <button class="menu-btn secondary" onclick="closeShop()">BACK TO GAME</button>
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="overlay" style="display: none;">
+            <h2>GAME OVER</h2>
+            <p id="game-over-stats"></p>
+            <p id="career-earned-msg" style="display: none;"></p>
+            <button class="menu-btn" onclick="resetGame()">RESTART</button>
+        </div>
+    </div>
+
+    <!-- Die Reihenfolge ist wichtig: Jede Datei benutzt Dinge aus den Dateien darüber -->
+    <script src="icons.js"></script>
+    <script src="textures.js"></script>
+    <script src="designs.js"></script>
+    <script src="storage.js"></script>
+    <script src="pieces.js"></script>
+    <script src="game.js"></script>
+    <script src="friends.js"></script>
+    <script src="backup.js"></script>
+    <script src="ui.js"></script>
+    <script src="install.js"></script>
+</body>
+</html>
